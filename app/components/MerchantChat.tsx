@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ExecutedToolResult } from "../../lib/tools";
 import { LatexText } from "./LatexText";
 import { PlainXYGraph } from "./PlainXYGraph";
 
-type ChatEntry = {
+type ChatMessage = {
   id: string;
-  question: string;
-  answer: string;
-  toolResult: ExecutedToolResult | null;
+  role: "user" | "assistant";
+  content: string;
+  toolResult?: ExecutedToolResult | null;
   createdAt: string;
 };
 
-const STORAGE_KEY = "merchant-metrics-chat-history-v1";
+type ChatSession = {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  updatedAt: string;
+};
+
+const SESSIONS_KEY = "merchant-metrics-sessions-v1";
+const MEMORY_KEY = "merchant-metrics-memory-v1";
 
 const sampleQuestions = [
   "Which jackets came back as returns last week?",
@@ -22,24 +30,57 @@ const sampleQuestions = [
   "Sales per day last 14 days",
 ];
 
+function createEmptySession(): ChatSession {
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: "New chat",
+    messages: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function MerchantChat() {
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [activeId, setActiveId] = useState<string>("");
+  const [memory, setMemory] = useState<string[]>([]);
+  const [memoryInput, setMemoryInput] = useState("");
   const [question, setQuestion] = useState("");
-  const [history, setHistory] = useState<ChatEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as ChatEntry[];
-        if (Array.isArray(parsed)) {
-          setHistory(parsed);
+      const savedSessions = window.localStorage.getItem(SESSIONS_KEY);
+      if (savedSessions) {
+        const parsed = JSON.parse(savedSessions) as ChatSession[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setSessions(parsed);
+          setActiveId(parsed[0].id);
+        } else {
+          const fresh = createEmptySession();
+          setSessions([fresh]);
+          setActiveId(fresh.id);
+        }
+      } else {
+        const fresh = createEmptySession();
+        setSessions([fresh]);
+        setActiveId(fresh.id);
+      }
+
+      const savedMemory = window.localStorage.getItem(MEMORY_KEY);
+      if (savedMemory) {
+        const parsedMem = JSON.parse(savedMemory) as string[];
+        if (Array.isArray(parsedMem)) {
+          setMemory(parsedMem);
         }
       }
     } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
+      const fresh = createEmptySession();
+      setSessions([fresh]);
+      setActiveId(fresh.id);
     } finally {
       setHydrated(true);
     }
@@ -48,39 +89,125 @@ export function MerchantChat() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      window.localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
     } catch {
       return;
     }
-  }, [history, hydrated]);
+  }, [sessions, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(MEMORY_KEY, JSON.stringify(memory));
+    } catch {
+      return;
+    }
+  }, [memory, hydrated]);
+
+  const activeSession =
+    sessions.find((s) => s.id === activeId) ?? sessions[0] ?? null;
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [activeSession?.messages.length]);
+
+  function startNewChat() {
+    const existingEmpty = sessions.find((s) => s.messages.length === 0);
+    if (existingEmpty) {
+      setActiveId(existingEmpty.id);
+      setSidebarOpen(false);
+      return;
+    }
+    const fresh = createEmptySession();
+    setSessions((prev) => [fresh, ...prev]);
+    setActiveId(fresh.id);
+    setError(null);
+    setSidebarOpen(false);
+  }
+
+  function deleteSession(id: string) {
+    setSessions((prev) => {
+      const remaining = prev.filter((s) => s.id !== id);
+      if (!remaining.length) {
+        const fresh = createEmptySession();
+        setActiveId(fresh.id);
+        return [fresh];
+      }
+      if (activeId === id) {
+        setActiveId(remaining[0].id);
+      }
+      return remaining;
+    });
+  }
+
+  function addMemoryNote() {
+    const clean = memoryInput.trim();
+    if (!clean) return;
+    setMemory((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    setMemoryInput("");
+  }
+
+  function removeMemoryNote(index: number) {
+    setMemory((prev) => prev.filter((_, idx) => idx !== index));
+  }
 
   async function ask(promptText: string) {
     const clean = promptText.trim();
-    if (!clean || loading) return;
+    if (!clean || loading || !activeSession) return;
 
-    const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const newEntry: ChatEntry = {
-      id: entryId,
-      question: clean,
-      answer: "",
-      toolResult: null,
-      createdAt: new Date().toISOString(),
+    const targetSessionId = activeSession.id;
+    const now = new Date().toISOString();
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: clean,
+      createdAt: now,
     };
+    const assistantMsgId = `a-${Date.now() + 1}`;
+    const assistantMsg: ChatMessage = {
+      id: assistantMsgId,
+      role: "assistant",
+      content: "",
+      toolResult: null,
+      createdAt: now,
+    };
+
+    const priorTurns = activeSession.messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
 
     setLoading(true);
     setError(null);
     setQuestion("");
-    setHistory((prev) => [newEntry, ...prev]);
+
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === targetSessionId
+          ? {
+              ...s,
+              title: s.messages.length === 0 ? clean.slice(0, 42) : s.title,
+              messages: [...s.messages, userMsg, assistantMsg],
+              updatedAt: now,
+            }
+          : s,
+      ),
+    );
 
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: clean }),
+        body: JSON.stringify({
+          messages: [...priorTurns, { role: "user", content: clean }],
+          memory,
+        }),
       });
 
       if (!response.ok || !response.body) {
-        const err = (await response.json().catch(() => null)) as { error?: string } | null;
+        const err = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
         throw new Error(err?.error || `Request failed (${response.status})`);
       }
 
@@ -102,136 +229,256 @@ export function MerchantChat() {
             | { type: "delta"; text: string }
             | { type: "done" };
           if (event.type === "tool_result") {
-            setHistory((prev) =>
-              prev.map((item) =>
-                item.id === entryId ? { ...item, toolResult: event.payload } : item,
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.id === targetSessionId
+                  ? {
+                      ...s,
+                      messages: s.messages.map((m) =>
+                        m.id === assistantMsgId
+                          ? { ...m, toolResult: event.payload }
+                          : m,
+                      ),
+                    }
+                  : s,
               ),
             );
           } else if (event.type === "delta") {
-            setHistory((prev) =>
-              prev.map((item) =>
-                item.id === entryId
-                  ? { ...item, answer: item.answer + event.text }
-                  : item,
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.id === targetSessionId
+                  ? {
+                      ...s,
+                      messages: s.messages.map((m) =>
+                        m.id === assistantMsgId
+                          ? { ...m, content: m.content + event.text }
+                          : m,
+                      ),
+                    }
+                  : s,
               ),
             );
           }
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reach chat route.");
-      setHistory((prev) =>
-        prev.filter((item) => item.id !== entryId || item.answer || item.toolResult),
+      setError(
+        err instanceof Error ? err.message : "Failed to reach chat route.",
+      );
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === targetSessionId
+            ? {
+                ...s,
+                messages: s.messages.filter(
+                  (m) =>
+                    m.id !== assistantMsgId ||
+                    Boolean(m.content || m.toolResult),
+                ),
+              }
+            : s,
+        ),
       );
     } finally {
       setLoading(false);
     }
   }
 
-  function clearHistory() {
-    setHistory([]);
-    setError(null);
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      return;
-    }
-  }
-
   return (
-    <div className="chat-stack">
-      <section className="chat-panel animate-in" style={{ animationDelay: "60ms" }}>
-        <div className="chart-header">
-          <div>
-            <p className="card-label">Ask your store data</p>
-            <p className="chart-subtitle">
-              Chats and chart results are saved automatically in your browser
-            </p>
+    <div className="chatbot-shell">
+      <aside className={`chatbot-sidebar ${sidebarOpen ? "is-open" : ""}`}>
+        <button type="button" className="new-chat-btn" onClick={startNewChat}>
+          + New chat
+        </button>
+
+        <div className="sidebar-section">
+          <p className="sidebar-label">Saved chats</p>
+          <div className="session-list">
+            {sessions.map((s) => (
+              <div
+                key={s.id}
+                className={`session-item ${s.id === activeSession?.id ? "is-active" : ""}`}
+              >
+                <button
+                  type="button"
+                  className="session-select"
+                  onClick={() => {
+                    setActiveId(s.id);
+                    setSidebarOpen(false);
+                  }}
+                >
+                  {s.title}
+                </button>
+                <button
+                  type="button"
+                  className="session-delete"
+                  aria-label="Delete chat"
+                  onClick={() => deleteSession(s.id)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
           </div>
-          {history.length > 0 && (
-            <button type="button" className="chip chat-chip" onClick={clearHistory}>
-              Clear history ({history.length})
-            </button>
-          )}
         </div>
 
-        <div className="chat-prompts">
-          {sampleQuestions.map((q) => (
-            <button
-              key={q}
-              type="button"
-              className="chip chat-chip"
-              onClick={() => void ask(q)}
-            >
-              {q}
+        <div className="sidebar-section sidebar-memory">
+          <p className="sidebar-label">Store memory ({memory.length})</p>
+          <form
+            className="memory-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addMemoryNote();
+            }}
+          >
+            <input
+              type="text"
+              className="memory-input"
+              placeholder="Add preference or note..."
+              value={memoryInput}
+              onChange={(e) => setMemoryInput(e.target.value)}
+            />
+            <button type="submit" className="memory-add">
+              Save
             </button>
-          ))}
-        </div>
-
-        <form
-          className="chat-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(question);
-          }}
-        >
-          <input
-            type="text"
-            className="chat-input"
-            placeholder="Ask about sales, returns, top products, or repeat customers..."
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-          />
-          <button type="submit" className="chat-submit" disabled={loading}>
-            {loading ? "Thinking..." : "Ask"}
-          </button>
-        </form>
-
-        {error && <p className="chat-error">{error}</p>}
-      </section>
-
-      {history.map((entry) => (
-          <article key={entry.id} className="chat-panel animate-in">
-            <div className="chat-entry-head">
-              <p className="chat-question">{entry.question}</p>
-              <span className="chart-hint">
-                {new Date(entry.createdAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </span>
-            </div>
-
-            {entry.toolResult && (
-              <div className="chat-result">
-                <div className="chat-tool-meta">
-                  <span className="customer-badge">{entry.toolResult.tool}</span>
-                  <span className="date-pill">
-                    {entry.toolResult.args.start} to {entry.toolResult.args.end}
-                  </span>
-                  {entry.toolResult.args.category && (
-                    <span className="chip">{entry.toolResult.args.category}</span>
-                  )}
+          </form>
+          <div className="memory-list">
+            {memory.length === 0 ? (
+              <p className="memory-empty">
+                Saved notes persist in browser storage and guide every reply.
+              </p>
+            ) : (
+              memory.map((note, idx) => (
+                <div key={`${note}-${idx}`} className="memory-item">
+                  <span>{note}</span>
+                  <button
+                    type="button"
+                    className="session-delete"
+                    aria-label="Remove memory"
+                    onClick={() => removeMemoryNote(idx)}
+                  >
+                    ×
+                  </button>
                 </div>
+              ))
+            )}
+          </div>
+        </div>
+      </aside>
 
-                {entry.toolResult.chart && (
-                  <PlainXYGraph
-                    kind={entry.toolResult.chart.kind}
-                    title={entry.toolResult.chart.title}
-                    xLabel={entry.toolResult.chart.xLabel}
-                    yLabel={entry.toolResult.chart.yLabel}
-                    valuePrefix={entry.toolResult.chart.valuePrefix}
-                    highlightLabel={entry.toolResult.chart.highlightLabel}
-                    highlightNote={entry.toolResult.chart.highlightNote}
-                    points={entry.toolResult.chart.points}
-                  />
+      <section className="chatbot-main">
+        <div className="chatbot-topbar">
+          <button
+            type="button"
+            className="chip chat-chip sidebar-toggle"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+          >
+            {sidebarOpen ? "Close history" : "History & Memory"}
+          </button>
+          <span className="chart-hint">
+            {activeSession?.title || "New chat"} · Auto-saved in browser
+          </span>
+        </div>
+
+        <div className="chatbot-thread">
+          {!activeSession || activeSession.messages.length === 0 ? (
+            <div className="chatbot-empty">
+              <p className="eyebrow">Merchant AI Assistant</p>
+              <h2>Ask anything about your store orders</h2>
+              <p className="chart-subtitle">
+                Pick a starter question or type your own. Conversations and
+                memory stay saved in your browser.
+              </p>
+              <div className="chat-prompts">
+                {sampleQuestions.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    className="chip chat-chip"
+                    onClick={() => void ask(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            activeSession.messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`msg-row ${msg.role === "user" ? "msg-user" : "msg-assistant"}`}
+              >
+                {msg.role === "user" ? (
+                  <div className="bubble-user">{msg.content}</div>
+                ) : (
+                  <div className="bubble-assistant">
+                    {msg.toolResult && (
+                      <div className="msg-tool-block">
+                        <div className="chat-tool-meta">
+                          <span className="customer-badge">
+                            {msg.toolResult.tool}
+                          </span>
+                          <span className="date-pill">
+                            {msg.toolResult.args.start} to{" "}
+                            {msg.toolResult.args.end}
+                          </span>
+                          {msg.toolResult.args.category && (
+                            <span className="chip">
+                              {msg.toolResult.args.category}
+                            </span>
+                          )}
+                        </div>
+                        {msg.toolResult.chart && (
+                          <PlainXYGraph
+                            kind={msg.toolResult.chart.kind}
+                            title={msg.toolResult.chart.title}
+                            xLabel={msg.toolResult.chart.xLabel}
+                            yLabel={msg.toolResult.chart.yLabel}
+                            valuePrefix={msg.toolResult.chart.valuePrefix}
+                            highlightLabel={msg.toolResult.chart.highlightLabel}
+                            highlightNote={msg.toolResult.chart.highlightNote}
+                            points={msg.toolResult.chart.points}
+                          />
+                        )}
+                      </div>
+                    )}
+                    {msg.content ? (
+                      <LatexText content={msg.content} />
+                    ) : (
+                      loading && (
+                        <p className="chart-hint">Analyzing store data...</p>
+                      )
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+            ))
+          )}
+          <div ref={threadEndRef} />
+        </div>
 
-            {entry.answer && <LatexText content={entry.answer} />}
-          </article>
-      ))}
+        <div className="chatbot-composer">
+          {error && <p className="chat-error">{error}</p>}
+          <form
+            className="chat-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ask(question);
+            }}
+          >
+            <input
+              type="text"
+              className="chat-input"
+              placeholder="Ask a follow-up or new store question..."
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
+            <button type="submit" className="chat-submit" disabled={loading}>
+              {loading ? "Thinking..." : "Send"}
+            </button>
+          </form>
+        </div>
+      </section>
     </div>
   );
 }

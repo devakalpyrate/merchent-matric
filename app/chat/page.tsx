@@ -12,7 +12,7 @@ export default function ChatPage() {
       <div className="orb orb-one" aria-hidden="true" />
       <div className="orb orb-two" aria-hidden="true" />
 
-      <main className="page">
+      <main className="page chat-page">
         <header className="header animate-in">
           <div>
             <p className="eyebrow">Shopify Store Analytics</p>

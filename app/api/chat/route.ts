@@ -1,9 +1,9 @@
-import { executeMetricTool, metricTools } from "../../../lib/tools";
+import { executeMetricTool, metricTools, type ToolArgs } from "../../../lib/tools";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MODEL = "openrouter/free";
 
-const SYSTEM_PROMPT = [
+const BASE_SYSTEM_PROMPT = [
   "You are a concise Shopify merchant analytics assistant.",
   "Today is 2025-10-29 (Wednesday). Weeks run Monday to Sunday.",
   "Available data spans 2025-05-01 to 2025-10-29.",
@@ -15,6 +15,11 @@ const SYSTEM_PROMPT = [
   "Choose chartType wisely: use 'line' for trends over dates, 'bar' for comparing ranked products or counts, and 'pie' for share/composition comparisons (such as repeat vs one-time customers or sales by channel).",
   "When there is a standout peak, drop, or key item, set highlightLabel and highlightNote so the graph pins and calls out that point or bar.",
 ].join(" ");
+
+type ChatTurn = {
+  role: "user" | "assistant";
+  content: string;
+};
 
 type OpenRouterChoice = {
   message?: {
@@ -36,17 +41,50 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as { message?: string } | null;
-  const userMessage = body?.message?.trim();
-  if (!userMessage) {
+  const body = (await request.json().catch(() => null)) as {
+    message?: string;
+    messages?: ChatTurn[];
+    memory?: string[];
+  } | null;
+
+  const history: ChatTurn[] = Array.isArray(body?.messages)
+    ? body.messages
+        .filter(
+          (m) =>
+            (m.role === "user" || m.role === "assistant") &&
+            typeof m.content === "string" &&
+            m.content.trim().length > 0,
+        )
+        .slice(-10)
+    : [];
+
+  const fallbackMessage = body?.message?.trim();
+  if (!history.length && fallbackMessage) {
+    history.push({ role: "user", content: fallbackMessage });
+  }
+
+  if (!history.length) {
     return Response.json({ error: "Message is required." }, { status: 400 });
   }
+
+  const memoryNotes = Array.isArray(body?.memory)
+    ? body.memory.map((m) => m.trim()).filter(Boolean)
+    : [];
+
+  const systemPrompt = memoryNotes.length
+    ? `${BASE_SYSTEM_PROMPT} Saved merchant memory/preferences: ${memoryNotes.join(" | ")}`
+    : BASE_SYSTEM_PROMPT;
 
   const model = process.env.OPENROUTER_MODEL || DEFAULT_MODEL;
   const headers = {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
   };
+
+  const conversationMessages = [
+    { role: "system" as const, content: systemPrompt },
+    ...history,
+  ];
 
   const firstRes = await fetch(OPENROUTER_URL, {
     method: "POST",
@@ -55,10 +93,7 @@ export async function POST(request: Request) {
       model,
       tools: metricTools,
       parallel_tool_calls: false,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
-      ],
+      messages: conversationMessages,
     }),
   });
 
@@ -95,7 +130,7 @@ export async function POST(request: Request) {
     });
   }
 
-  let parsedArgs: { start: string; end: string; category?: string; rankBy?: string } = {
+  let parsedArgs: ToolArgs = {
     start: "2025-10-20",
     end: "2025-10-26",
   };
@@ -114,8 +149,7 @@ export async function POST(request: Request) {
       model,
       stream: true,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
+        ...conversationMessages,
         {
           role: "assistant",
           content: assistantMsg?.content ?? null,
