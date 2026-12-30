@@ -221,6 +221,8 @@ export function MerchantChat() {
                     xLabel={entry.toolResult.chart.xLabel}
                     yLabel={entry.toolResult.chart.yLabel}
                     valuePrefix={entry.toolResult.chart.valuePrefix}
+                    highlightLabel={entry.toolResult.chart.highlightLabel}
+                    highlightNote={entry.toolResult.chart.highlightNote}
                     points={entry.toolResult.chart.points}
                   />
                 )}

@@ -37,6 +37,19 @@ const dateParams = {
     type: "string",
     description: "Optional product category filter such as Outerwear, Tops, Bottoms, Knitwear, or Accessories.",
   },
+  chartType: {
+    type: "string",
+    description: "Chart type: 'line' for time trends, 'bar' for comparing items/counts, 'pie' for share/composition.",
+    enum: ["line", "bar", "pie"],
+  },
+  highlightLabel: {
+    type: "string",
+    description: "Optional exact data point or category label to point out on the chart (e.g. '10-23' or 'Alpine Down Parka').",
+  },
+  highlightNote: {
+    type: "string",
+    description: "Optional short callout note explaining why the highlighted point or slice matters.",
+  },
 };
 
 export const metricTools: ToolSchema[] = [
@@ -133,26 +146,38 @@ export type ChartSeriesPoint = {
   secondary?: string;
 };
 
+export type ToolArgs = {
+  start: string;
+  end: string;
+  category?: string;
+  rankBy?: string;
+  chartType?: "line" | "bar" | "pie";
+  highlightLabel?: string;
+  highlightNote?: string;
+};
+
 export type ExecutedToolResult = {
   tool: string;
-  args: { start: string; end: string; category?: string; rankBy?: string };
+  args: ToolArgs;
   summary: Record<string, unknown>;
   chart?: {
-    kind: "line" | "bar";
+    kind: "line" | "bar" | "pie";
     title: string;
     xLabel: string;
     yLabel: string;
     valuePrefix?: string;
+    highlightLabel?: string;
+    highlightNote?: string;
     points: ChartSeriesPoint[];
   };
 };
 
 export function executeMetricTool(
   name: string,
-  args: { start: string; end: string; category?: string; rankBy?: string },
+  args: ToolArgs,
 ): ExecutedToolResult {
   const rows = loadRows();
-  const { start, end, category } = args;
+  const { start, end, category, chartType, highlightLabel, highlightNote } = args;
 
   if (name === "get_net_sales") {
     const total = netSales(rows, start, end, category);
@@ -163,11 +188,13 @@ export function executeMetricTool(
       summary: { netSales: total ?? "No data", start, end, category: category ?? "All" },
       chart: daily.length
         ? {
-            kind: "line",
+            kind: chartType ?? "line",
             title: `Daily net sales (${start} to ${end})`,
             xLabel: "Order date",
             yLabel: "Net sales ($)",
             valuePrefix: "$",
+            highlightLabel,
+            highlightNote,
             points: daily.map((d) => ({
               label: d.date.slice(5),
               value: d.sales,
@@ -187,10 +214,12 @@ export function executeMetricTool(
       summary: { orderCount: orders ?? "No data", start, end, category: category ?? "All" },
       chart: daily.length
         ? {
-            kind: "bar",
+            kind: chartType ?? "bar",
             title: `Orders per day (${start} to ${end})`,
             xLabel: "Order date",
             yLabel: "Orders",
+            highlightLabel,
+            highlightNote,
             points: daily.map((d) => ({
               label: d.date.slice(5),
               value: d.orders,
@@ -222,10 +251,12 @@ export function executeMetricTool(
       },
       chart: details.length
         ? {
-            kind: "bar",
+            kind: chartType ?? "bar",
             title: `Returned units by product (${start} to ${end})`,
             xLabel: "Product",
             yLabel: "Returned units",
+            highlightLabel,
+            highlightNote,
             points: [...byProduct.entries()]
               .sort((a, b) => b[1] - a[1])
               .map(([label, value]) => ({ label, value })),
@@ -244,10 +275,12 @@ export function executeMetricTool(
         : { repeatCustomerRate: "No data", start, end, category: category ?? "All" },
       chart: rate
         ? {
-            kind: "bar",
-            title: `Customer breakdown (${start} to ${end})`,
+            kind: chartType ?? "pie",
+            title: `Customer share (${start} to ${end})`,
             xLabel: "Customer group",
             yLabel: "Customers",
+            highlightLabel,
+            highlightNote,
             points: [
               { label: "Repeat (2+ orders)", value: rate.repeat },
               { label: "One-time", value: rate.total - rate.repeat },
@@ -276,11 +309,13 @@ export function executeMetricTool(
       },
       chart: ranked.length
         ? {
-            kind: "bar",
+            kind: chartType ?? "bar",
             title: `Top products by ${rankBy} (${start} to ${end})`,
             xLabel: "Product",
             yLabel: rankBy === "revenue" ? "Revenue ($)" : "Units sold",
             valuePrefix: rankBy === "revenue" ? "$" : "",
+            highlightLabel,
+            highlightNote,
             points: ranked.slice(0, 6).map((p) => ({
               label: p.title,
               value: rankBy === "units" ? p.units : p.revenue,
@@ -303,11 +338,13 @@ export function executeMetricTool(
     },
     chart: channels.length
       ? {
-          kind: "bar",
+          kind: chartType ?? "pie",
           title: `Sales by channel (${start} to ${end})`,
           xLabel: "Sales channel",
           yLabel: "Revenue ($)",
           valuePrefix: "$",
+          highlightLabel,
+          highlightNote,
           points: channels.map((c) => ({
             label: c.channel,
             value: c.sales,

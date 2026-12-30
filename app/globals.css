@@ -1007,3 +1007,94 @@ h1 {
   margin: 0.75rem 0;
   overflow-x: auto;
 }
+
+.pie-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+  padding-top: 0.4rem;
+}
+
+.pie-svg {
+  width: 12rem;
+  height: 12rem;
+  flex-shrink: 0;
+}
+
+.pie-slice {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.pie-notation {
+  flex: 1;
+  min-width: 13rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.pie-note-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.45rem;
+  transition: background-color 0.18s ease;
+}
+
+.pie-note-row.is-highlighted {
+  background: var(--accent-bg);
+}
+
+.pie-swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.2rem;
+  flex-shrink: 0;
+}
+
+.pie-note-label {
+  font-weight: 600;
+}
+
+.pie-note-val {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.45rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.bar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.callout-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--teal);
+  border: 1px solid var(--teal);
+}
+
+.callout-svg-text {
+  fill: var(--teal);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

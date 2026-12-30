@@ -4,16 +4,42 @@ import { useState } from "react";
 import type { ChartSeriesPoint } from "../../lib/tools";
 
 type Props = {
-  kind: "line" | "bar";
+  kind: "line" | "bar" | "pie";
   title: string;
   xLabel?: string;
   yLabel?: string;
   valuePrefix?: string;
+  highlightLabel?: string;
+  highlightNote?: string;
   points: ChartSeriesPoint[];
 };
 
+const SLICE_COLORS = [
+  "#f97316",
+  "#fbbf24",
+  "#fb7185",
+  "#38bdf8",
+  "#34d399",
+  "#a78bfa",
+];
+
 const shortLabel = (label: string, max = 14) =>
   label.length > max ? `${label.slice(0, max - 1)}…` : label;
+
+function pieSlicePath(
+  cx: number,
+  cy: number,
+  r: number,
+  startAngle: number,
+  endAngle: number,
+): string {
+  const x1 = cx + r * Math.cos(startAngle);
+  const y1 = cy + r * Math.sin(startAngle);
+  const x2 = cx + r * Math.cos(endAngle);
+  const y2 = cy + r * Math.sin(endAngle);
+  const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+  return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+}
 
 export function PlainXYGraph({
   kind,
@@ -21,17 +47,130 @@ export function PlainXYGraph({
   xLabel = "Category",
   yLabel = "Value",
   valuePrefix = "",
+  highlightLabel,
+  highlightNote,
   points,
 }: Props) {
   const [hovered, setHovered] = useState<ChartSeriesPoint | null>(null);
 
   if (!points.length) return null;
 
+  const isHighlighted = (label: string) =>
+    Boolean(
+      highlightLabel &&
+        label.toLowerCase() === highlightLabel.trim().toLowerCase(),
+    );
+
+  if (kind === "pie") {
+    const total = points.reduce((acc, p) => acc + Math.max(p.value, 0), 0);
+    const cx = 96;
+    const cy = 96;
+    const r = 82;
+    let angle = -Math.PI / 2;
+
+    const slices = points.map((p, idx) => {
+      const val = Math.max(p.value, 0);
+      const frac = total > 0 ? val / total : 0;
+      const start = angle;
+      const end = angle + frac * Math.PI * 2;
+      angle = end;
+      return {
+        ...p,
+        color: SLICE_COLORS[idx % SLICE_COLORS.length],
+        pct: total > 0 ? Math.round(frac * 1000) / 10 : 0,
+        start,
+        end,
+        frac,
+      };
+    });
+
+    return (
+      <div className="plain-graph">
+        <div className="plain-graph-head">
+          <span className="bar-name">{title}</span>
+          {highlightNote && (
+            <span className="callout-badge">
+              {highlightLabel ? `${highlightLabel}: ` : ""}
+              {highlightNote}
+            </span>
+          )}
+        </div>
+
+        <div className="pie-layout">
+          <svg
+            viewBox="0 0 192 192"
+            className="pie-svg"
+            role="img"
+            aria-label={title}
+          >
+            {slices.map((s) => {
+              const active = hovered?.label === s.label || isHighlighted(s.label);
+              if (s.frac >= 0.9999) {
+                return (
+                  <circle
+                    key={s.label}
+                    cx={cx}
+                    cy={cy}
+                    r={r}
+                    fill={s.color}
+                    stroke="var(--bg)"
+                    strokeWidth="2"
+                    opacity={active ? 1 : 0.9}
+                    onMouseEnter={() => setHovered(s)}
+                    onMouseLeave={() => setHovered(null)}
+                  />
+                );
+              }
+              if (s.frac <= 0) return null;
+              return (
+                <path
+                  key={s.label}
+                  d={pieSlicePath(cx, cy, r, s.start, s.end)}
+                  fill={s.color}
+                  stroke="var(--bg)"
+                  strokeWidth="2"
+                  opacity={hovered && !active ? 0.65 : 1}
+                  className="pie-slice"
+                  onMouseEnter={() => setHovered(s)}
+                  onMouseLeave={() => setHovered(null)}
+                />
+              );
+            })}
+          </svg>
+
+          <div className="pie-notation">
+            {slices.map((s) => {
+              const active = hovered?.label === s.label || isHighlighted(s.label);
+              return (
+                <div
+                  key={s.label}
+                  className={`pie-note-row ${active ? "is-highlighted" : ""}`}
+                  onMouseEnter={() => setHovered(s)}
+                  onMouseLeave={() => setHovered(null)}
+                >
+                  <span
+                    className="pie-swatch"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  <span className="pie-note-label">{s.label}</span>
+                  <span className="pie-note-val">
+                    {valuePrefix}
+                    {s.value} ({s.pct}%)
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const width = 620;
-  const height = 240;
+  const height = 250;
   const padLeft = 58;
   const padRight = 24;
-  const padTop = 20;
+  const padTop = 28;
   const padBottom = 48;
   const innerW = width - padLeft - padRight;
   const innerH = height - padTop - padBottom;
@@ -43,7 +182,12 @@ export function PlainXYGraph({
         ? padLeft + innerW / 2
         : padLeft + (i / (points.length - 1)) * innerW;
     const y = padTop + innerH - (p.value / maxVal) * innerH;
-    return { ...p, x, y };
+    return {
+      ...p,
+      x,
+      y,
+      color: SLICE_COLORS[i % SLICE_COLORS.length],
+    };
   });
 
   const linePath = coords
@@ -55,7 +199,7 @@ export function PlainXYGraph({
     label: `${valuePrefix}${Math.round(maxVal * t * 100) / 100}`,
   }));
 
-  const stemWidth = Math.min(28, Math.max(10, innerW / Math.max(points.length * 2.2, 4)));
+  const stemWidth = Math.min(30, Math.max(12, innerW / Math.max(points.length * 2.1, 4)));
 
   return (
     <div className="plain-graph">
@@ -69,6 +213,11 @@ export function PlainXYGraph({
               {hovered.value}
             </strong>
             {hovered.secondary && <span>{hovered.secondary}</span>}
+          </span>
+        ) : highlightNote ? (
+          <span className="callout-badge">
+            {highlightLabel ? `${highlightLabel}: ` : ""}
+            {highlightNote}
           </span>
         ) : (
           <span className="chart-hint">Hover points for exact values</span>
@@ -149,52 +298,85 @@ export function PlainXYGraph({
           />
         )}
 
-        {coords.map((c) => (
-          <g
-            key={c.label}
-            className="point-group"
-            onMouseEnter={() => setHovered(c)}
-            onMouseLeave={() => setHovered(null)}
-          >
-            {kind === "bar" && (
-              <rect
-                x={c.x - stemWidth / 2}
-                y={c.y}
-                width={stemWidth}
-                height={Math.max(padTop + innerH - c.y, 2)}
-                rx="4"
-                fill="var(--teal)"
-                opacity={hovered?.label === c.label ? 1 : 0.82}
-              />
-            )}
-            <circle cx={c.x} cy={c.y} r="14" fill="transparent" />
-            <circle
-              cx={c.x}
-              cy={c.y}
-              r={hovered?.label === c.label ? "6" : "4"}
-              fill="var(--surface-strong)"
-              stroke="var(--teal)"
-              strokeWidth="2.5"
-            />
-            <line
-              x1={c.x}
-              y1={padTop + innerH}
-              x2={c.x}
-              y2={padTop + innerH + 4}
-              stroke="var(--muted)"
-              strokeWidth="1.2"
-            />
-            <text
-              x={c.x}
-              y={padTop + innerH + 17}
-              textAnchor="middle"
-              className="axis-label"
+        {coords.map((c) => {
+          const highlighted = isHighlighted(c.label);
+          return (
+            <g
+              key={c.label}
+              className="point-group"
+              onMouseEnter={() => setHovered(c)}
+              onMouseLeave={() => setHovered(null)}
             >
-              {shortLabel(c.label)}
-            </text>
-          </g>
-        ))}
+              {kind === "bar" && (
+                <rect
+                  x={c.x - stemWidth / 2}
+                  y={c.y}
+                  width={stemWidth}
+                  height={Math.max(padTop + innerH - c.y, 2)}
+                  rx="4"
+                  fill={c.color}
+                  opacity={hovered?.label === c.label || highlighted ? 1 : 0.85}
+                  stroke={highlighted ? "#ffffff" : "none"}
+                  strokeWidth={highlighted ? "2" : "0"}
+                />
+              )}
+              <circle cx={c.x} cy={c.y} r="14" fill="transparent" />
+              <circle
+                cx={c.x}
+                cy={c.y}
+                r={hovered?.label === c.label || highlighted ? "6.5" : "4"}
+                fill="var(--surface-strong)"
+                stroke={kind === "bar" ? c.color : "var(--teal)"}
+                strokeWidth="2.5"
+              />
+              {highlighted && (
+                <text
+                  x={c.x}
+                  y={Math.max(c.y - 11, 12)}
+                  textAnchor="middle"
+                  className="callout-svg-text"
+                >
+                  {valuePrefix}
+                  {c.value}
+                </text>
+              )}
+              <line
+                x1={c.x}
+                y1={padTop + innerH}
+                x2={c.x}
+                y2={padTop + innerH + 4}
+                stroke="var(--muted)"
+                strokeWidth="1.2"
+              />
+              <text
+                x={c.x}
+                y={padTop + innerH + 17}
+                textAnchor="middle"
+                className="axis-label"
+              >
+                {shortLabel(c.label)}
+              </text>
+            </g>
+          );
+        })}
       </svg>
+
+      {kind === "bar" && (
+        <div className="bar-legend">
+          {coords.map((c) => (
+            <span key={c.label} className="bar-legend-item">
+              <span
+                className="pie-swatch"
+                style={{ backgroundColor: c.color }}
+              />
+              <span>
+                {c.label}: {valuePrefix}
+                {c.value}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
