@@ -140,6 +140,8 @@ export type ExecutedToolResult = {
   chart?: {
     kind: "line" | "bar";
     title: string;
+    xLabel: string;
+    yLabel: string;
     valuePrefix?: string;
     points: ChartSeriesPoint[];
   };
@@ -163,6 +165,8 @@ export function executeMetricTool(
         ? {
             kind: "line",
             title: `Daily net sales (${start} to ${end})`,
+            xLabel: "Order date",
+            yLabel: "Net sales ($)",
             valuePrefix: "$",
             points: daily.map((d) => ({
               label: d.date.slice(5),
@@ -185,6 +189,8 @@ export function executeMetricTool(
         ? {
             kind: "bar",
             title: `Orders per day (${start} to ${end})`,
+            xLabel: "Order date",
+            yLabel: "Orders",
             points: daily.map((d) => ({
               label: d.date.slice(5),
               value: d.orders,
@@ -218,6 +224,8 @@ export function executeMetricTool(
         ? {
             kind: "bar",
             title: `Returned units by product (${start} to ${end})`,
+            xLabel: "Product",
+            yLabel: "Returned units",
             points: [...byProduct.entries()]
               .sort((a, b) => b[1] - a[1])
               .map(([label, value]) => ({ label, value })),
@@ -238,6 +246,8 @@ export function executeMetricTool(
         ? {
             kind: "bar",
             title: `Customer breakdown (${start} to ${end})`,
+            xLabel: "Customer group",
+            yLabel: "Customers",
             points: [
               { label: "Repeat (2+ orders)", value: rate.repeat },
               { label: "One-time", value: rate.total - rate.repeat },
@@ -268,6 +278,8 @@ export function executeMetricTool(
         ? {
             kind: "bar",
             title: `Top products by ${rankBy} (${start} to ${end})`,
+            xLabel: "Product",
+            yLabel: rankBy === "revenue" ? "Revenue ($)" : "Units sold",
             valuePrefix: rankBy === "revenue" ? "$" : "",
             points: ranked.slice(0, 6).map((p) => ({
               label: p.title,
@@ -293,6 +305,8 @@ export function executeMetricTool(
       ? {
           kind: "bar",
           title: `Sales by channel (${start} to ${end})`,
+          xLabel: "Sales channel",
+          yLabel: "Revenue ($)",
           valuePrefix: "$",
           points: channels.map((c) => ({
             label: c.channel,

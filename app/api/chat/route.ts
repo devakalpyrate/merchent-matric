@@ -11,6 +11,7 @@ const SYSTEM_PROMPT = [
   "Convert any vague date phrase into exact YYYY-MM-DD start and end dates and make exactly one tool call.",
   "If a question asks for data not in order history (like ad spend or ROAS), explain clearly that only order, product, channel, customer, and return columns are available.",
   "If the tool returns 'No data', say 'No data' rather than inventing 0.",
+  "Use LaTeX ($...$ for inline formulas/values and $$...$$ for key calculations) when explaining metrics, and note that a plain X/Y coordinate graph is plotted automatically from the tool result.",
 ].join(" ");
 
 type OpenRouterChoice = {

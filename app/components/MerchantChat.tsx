@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { ExecutedToolResult } from "../../lib/tools";
+import { LatexText } from "./LatexText";
+import { PlainXYGraph } from "./PlainXYGraph";
 
 type ChatEntry = {
   id: string;
@@ -188,12 +190,7 @@ export function MerchantChat() {
         {error && <p className="chat-error">{error}</p>}
       </section>
 
-      {history.map((entry) => {
-        const maxChartVal = entry.toolResult?.chart
-          ? Math.max(...entry.toolResult.chart.points.map((p) => p.value), 1)
-          : 1;
-
-        return (
+      {history.map((entry) => (
           <article key={entry.id} className="chat-panel animate-in">
             <div className="chat-entry-head">
               <p className="chat-question">{entry.question}</p>
@@ -218,40 +215,21 @@ export function MerchantChat() {
                 </div>
 
                 {entry.toolResult.chart && (
-                  <div className="chat-chart">
-                    <p className="bar-name">{entry.toolResult.chart.title}</p>
-                    <div className="bar-list">
-                      {entry.toolResult.chart.points.map((pt, idx) => (
-                        <div key={pt.label} className="bar-item">
-                          <div className="bar-meta">
-                            <span className="bar-name">{pt.label}</span>
-                            <span className="bar-stat">
-                              {entry.toolResult?.chart?.valuePrefix ?? ""}
-                              {pt.value}
-                              {pt.secondary ? ` · ${pt.secondary}` : ""}
-                            </span>
-                          </div>
-                          <div className="bar-track">
-                            <div
-                              className="bar-fill"
-                              style={{
-                                width: `${Math.max((pt.value / maxChartVal) * 100, 6)}%`,
-                                animationDelay: `${idx * 60}ms`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <PlainXYGraph
+                    kind={entry.toolResult.chart.kind}
+                    title={entry.toolResult.chart.title}
+                    xLabel={entry.toolResult.chart.xLabel}
+                    yLabel={entry.toolResult.chart.yLabel}
+                    valuePrefix={entry.toolResult.chart.valuePrefix}
+                    points={entry.toolResult.chart.points}
+                  />
                 )}
               </div>
             )}
 
-            {entry.answer && <p className="chat-answer">{entry.answer}</p>}
+            {entry.answer && <LatexText content={entry.answer} />}
           </article>
-        );
-      })}
+      ))}
     </div>
   );
 }

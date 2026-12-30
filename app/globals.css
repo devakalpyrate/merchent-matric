@@ -976,3 +976,34 @@ h1 {
   font-size: 1rem;
   font-weight: 700;
 }
+
+.plain-graph {
+  margin-top: 0.75rem;
+}
+
+.plain-graph-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.plain-graph-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.axis-title {
+  fill: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.katex-display-wrap {
+  margin: 0.75rem 0;
+  overflow-x: auto;
+}
