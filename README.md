@@ -71,6 +71,19 @@ flowchart TD
 
 ---
 
+## Design Decisions & Q&A
+
+- **Why these five metrics (`netSales`, `orderCount`, `returnedUnits`, `refundAmount`, `repeatCustomerRate`)?**
+  Together they show complete store health: top-line demand (`netSales`, unique `orderCount`), revenue leaking back out by `return_date` (`returnedUnits`, `refundAmount`), and customer retention (`repeatCustomerRate`, since retaining buyers costs far less than acquiring new ones).
+- **Why mark `"this week"` and `"this month"` as `unfinished` and return `"No data"` instead of `0`?**
+  Incomplete periods are flagged `unfinished` and never compared against full periods so merchants aren't misled by partial-week drops. Returning `null` (`"No data"`) prevents empty date ranges or inactive categories from looking like zero sales or zero returns.
+- **Why keep `OPENROUTER_API_KEY` server-side and emit `tool_result` before `delta` tokens?**
+  Server-side execution protects the API key and raw CSV, deterministic TypeScript tools prevent LLM math errors, and emitting `tool_result` first renders the chart immediately while the text streams in.
+- **Why place the loading skeleton inside each reply bubble?**
+  Scoping `ChartLoadingState` per answer gives instant feedback during OpenRouter tool selection, keeps all previous charts visible for comparison, and prevents layout shift when the chart swaps in.
+
+---
+
 ## Validation & Verification
 
 1. **TypeScript check**:
