@@ -1,7 +1,7 @@
 import { executeMetricTool, metricTools } from "../../../lib/tools";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "openai/gpt-oss-120b:free";
+const DEFAULT_MODEL = "openrouter/free";
 
 const SYSTEM_PROMPT = [
   "You are a concise Shopify merchant analytics assistant.",

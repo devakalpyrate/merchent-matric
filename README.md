@@ -14,7 +14,7 @@ A Next.js and TypeScript analytics dashboard and streaming OpenRouter assistant 
 
    ```bash
    OPENROUTER_API_KEY=your_openrouter_api_key
-   OPENROUTER_MODEL=openai/gpt-oss-120b:free
+   OPENROUTER_MODEL=openrouter/free
    ```
 
 3. Run the test suite:
