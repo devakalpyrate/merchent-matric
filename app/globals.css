@@ -957,3 +957,22 @@ h1 {
   line-height: 1.6;
   white-space: pre-wrap;
 }
+
+.chat-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.chat-entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.chat-question {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}

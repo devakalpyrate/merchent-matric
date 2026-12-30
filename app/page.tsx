@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { loadRows } from "../lib/data";
 import { toRange, type Period } from "../lib/dates";
 import {
@@ -12,7 +13,6 @@ import {
   topProducts,
 } from "../lib/metrics";
 import { ChartsSection } from "./components/ChartsSection";
-import { MerchantChat } from "./components/MerchantChat";
 import { RepeatCustomersDrawer } from "./components/RepeatCustomersDrawer";
 
 const periods: Period[] = ["last week", "this week", "last month", "this month"];
@@ -96,6 +96,9 @@ export default async function Page({
             ) : (
               <span className="badge badge-ok">Complete</span>
             )}
+            <Link href="/chat" className="tab">
+              AI Chat
+            </Link>
           </div>
         </header>
 
@@ -237,8 +240,6 @@ export default async function Page({
           returnsList={returnsList}
           repeatRate={rate}
         />
-
-        <MerchantChat />
       </main>
     </div>
   );

@@ -1,7 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ExecutedToolResult } from "../../lib/tools";
+
+type ChatEntry = {
+  id: string;
+  question: string;
+  answer: string;
+  toolResult: ExecutedToolResult | null;
+  createdAt: string;
+};
+
+const STORAGE_KEY = "merchant-metrics-chat-history-v1";
 
 const sampleQuestions = [
   "Which jackets came back as returns last week?",
@@ -12,19 +22,53 @@ const sampleQuestions = [
 
 export function MerchantChat() {
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [toolResult, setToolResult] = useState<ExecutedToolResult | null>(null);
+  const [history, setHistory] = useState<ChatEntry[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as ChatEntry[];
+        if (Array.isArray(parsed)) {
+          setHistory(parsed);
+        }
+      }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    } catch {
+      return;
+    }
+  }, [history, hydrated]);
 
   async function ask(promptText: string) {
     const clean = promptText.trim();
     if (!clean || loading) return;
 
+    const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const newEntry: ChatEntry = {
+      id: entryId,
+      question: clean,
+      answer: "",
+      toolResult: null,
+      createdAt: new Date().toISOString(),
+    };
+
     setLoading(true);
     setError(null);
-    setAnswer("");
-    setToolResult(null);
+    setQuestion("");
+    setHistory((prev) => [newEntry, ...prev]);
 
     try {
       const response = await fetch("/api/chat", {
@@ -56,115 +100,158 @@ export function MerchantChat() {
             | { type: "delta"; text: string }
             | { type: "done" };
           if (event.type === "tool_result") {
-            setToolResult(event.payload);
+            setHistory((prev) =>
+              prev.map((item) =>
+                item.id === entryId ? { ...item, toolResult: event.payload } : item,
+              ),
+            );
           } else if (event.type === "delta") {
-            setAnswer((prev) => prev + event.text);
+            setHistory((prev) =>
+              prev.map((item) =>
+                item.id === entryId
+                  ? { ...item, answer: item.answer + event.text }
+                  : item,
+              ),
+            );
           }
         }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to reach chat route.");
+      setHistory((prev) =>
+        prev.filter((item) => item.id !== entryId || item.answer || item.toolResult),
+      );
     } finally {
       setLoading(false);
     }
   }
 
-  const maxChartVal = toolResult?.chart
-    ? Math.max(...toolResult.chart.points.map((p) => p.value), 1)
-    : 1;
+  function clearHistory() {
+    setHistory([]);
+    setError(null);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      return;
+    }
+  }
 
   return (
-    <section className="chat-panel animate-in" style={{ animationDelay: "580ms" }}>
-      <div className="chart-header">
-        <div>
-          <p className="card-label">Ask your store data</p>
-          <p className="chart-subtitle">
-            Natural-language reports powered by OpenRouter with exact dates
-          </p>
-        </div>
-      </div>
-
-      <div className="chat-prompts">
-        {sampleQuestions.map((q) => (
-          <button
-            key={q}
-            type="button"
-            className="chip chat-chip"
-            onClick={() => {
-              setQuestion(q);
-              void ask(q);
-            }}
-          >
-            {q}
-          </button>
-        ))}
-      </div>
-
-      <form
-        className="chat-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask(question);
-        }}
-      >
-        <input
-          type="text"
-          className="chat-input"
-          placeholder="Ask about sales, returns, top products, or repeat customers..."
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-        <button type="submit" className="chat-submit" disabled={loading}>
-          {loading ? "Thinking..." : "Ask"}
-        </button>
-      </form>
-
-      {error && <p className="chat-error">{error}</p>}
-
-      {toolResult && (
-        <div className="chat-result">
-          <div className="chat-tool-meta">
-            <span className="customer-badge">{toolResult.tool}</span>
-            <span className="date-pill">
-              {toolResult.args.start} to {toolResult.args.end}
-            </span>
-            {toolResult.args.category && (
-              <span className="chip">{toolResult.args.category}</span>
-            )}
+    <div className="chat-stack">
+      <section className="chat-panel animate-in" style={{ animationDelay: "60ms" }}>
+        <div className="chart-header">
+          <div>
+            <p className="card-label">Ask your store data</p>
+            <p className="chart-subtitle">
+              Chats and chart results are saved automatically in your browser
+            </p>
           </div>
-
-          {toolResult.chart && (
-            <div className="chat-chart">
-              <p className="bar-name">{toolResult.chart.title}</p>
-              <div className="bar-list">
-                {toolResult.chart.points.map((pt, idx) => (
-                  <div key={pt.label} className="bar-item">
-                    <div className="bar-meta">
-                      <span className="bar-name">{pt.label}</span>
-                      <span className="bar-stat">
-                        {toolResult.chart?.valuePrefix ?? ""}
-                        {pt.value}
-                        {pt.secondary ? ` · ${pt.secondary}` : ""}
-                      </span>
-                    </div>
-                    <div className="bar-track">
-                      <div
-                        className="bar-fill"
-                        style={{
-                          width: `${Math.max((pt.value / maxChartVal) * 100, 6)}%`,
-                          animationDelay: `${idx * 60}ms`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {history.length > 0 && (
+            <button type="button" className="chip chat-chip" onClick={clearHistory}>
+              Clear history ({history.length})
+            </button>
           )}
         </div>
-      )}
 
-      {answer && <p className="chat-answer">{answer}</p>}
-    </section>
+        <div className="chat-prompts">
+          {sampleQuestions.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className="chip chat-chip"
+              onClick={() => void ask(q)}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+
+        <form
+          className="chat-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ask(question);
+          }}
+        >
+          <input
+            type="text"
+            className="chat-input"
+            placeholder="Ask about sales, returns, top products, or repeat customers..."
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <button type="submit" className="chat-submit" disabled={loading}>
+            {loading ? "Thinking..." : "Ask"}
+          </button>
+        </form>
+
+        {error && <p className="chat-error">{error}</p>}
+      </section>
+
+      {history.map((entry) => {
+        const maxChartVal = entry.toolResult?.chart
+          ? Math.max(...entry.toolResult.chart.points.map((p) => p.value), 1)
+          : 1;
+
+        return (
+          <article key={entry.id} className="chat-panel animate-in">
+            <div className="chat-entry-head">
+              <p className="chat-question">{entry.question}</p>
+              <span className="chart-hint">
+                {new Date(entry.createdAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            </div>
+
+            {entry.toolResult && (
+              <div className="chat-result">
+                <div className="chat-tool-meta">
+                  <span className="customer-badge">{entry.toolResult.tool}</span>
+                  <span className="date-pill">
+                    {entry.toolResult.args.start} to {entry.toolResult.args.end}
+                  </span>
+                  {entry.toolResult.args.category && (
+                    <span className="chip">{entry.toolResult.args.category}</span>
+                  )}
+                </div>
+
+                {entry.toolResult.chart && (
+                  <div className="chat-chart">
+                    <p className="bar-name">{entry.toolResult.chart.title}</p>
+                    <div className="bar-list">
+                      {entry.toolResult.chart.points.map((pt, idx) => (
+                        <div key={pt.label} className="bar-item">
+                          <div className="bar-meta">
+                            <span className="bar-name">{pt.label}</span>
+                            <span className="bar-stat">
+                              {entry.toolResult?.chart?.valuePrefix ?? ""}
+                              {pt.value}
+                              {pt.secondary ? ` · ${pt.secondary}` : ""}
+                            </span>
+                          </div>
+                          <div className="bar-track">
+                            <div
+                              className="bar-fill"
+                              style={{
+                                width: `${Math.max((pt.value / maxChartVal) * 100, 6)}%`,
+                                animationDelay: `${idx * 60}ms`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {entry.answer && <p className="chat-answer">{entry.answer}</p>}
+          </article>
+        );
+      })}
+    </div>
   );
 }
