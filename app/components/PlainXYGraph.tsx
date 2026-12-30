@@ -168,8 +168,8 @@ export function PlainXYGraph({
 
   const width = 620;
   const height = 250;
-  const padLeft = 58;
-  const padRight = 24;
+  const padLeft = 68;
+  const padRight = 32;
   const padTop = 28;
   const padBottom = 48;
   const innerW = width - padLeft - padRight;
@@ -177,10 +177,10 @@ export function PlainXYGraph({
   const maxVal = Math.max(...points.map((p) => p.value), 1);
 
   const coords = points.map((p, i) => {
-    const x =
+      const x =
       points.length === 1
         ? padLeft + innerW / 2
-        : padLeft + (i / (points.length - 1)) * innerW;
+        : padLeft + 18 + (i / (points.length - 1)) * (innerW - 36);
     const y = padTop + innerH - (p.value / maxVal) * innerH;
     return {
       ...p,

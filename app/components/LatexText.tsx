@@ -10,7 +10,7 @@ type MathSegment =
 
 function parseMath(input: string): MathSegment[] {
   const pattern =
-    /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)(?:\\.|[^$\n])+?(?<!\s)\$)/g;
+    /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s|\d)(?:\\.|[^$\n])+?(?<!\s)\$)/g;
   const segments: MathSegment[] = [];
   let lastIndex = 0;
 
