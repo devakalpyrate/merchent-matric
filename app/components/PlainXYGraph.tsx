@@ -52,6 +52,7 @@ export function PlainXYGraph({
   points,
 }: Props) {
   const [hovered, setHovered] = useState<ChartSeriesPoint | null>(null);
+  const [activeKind, setActiveKind] = useState<"line" | "bar" | "pie">(kind);
 
   if (!points.length) return null;
 
@@ -61,7 +62,22 @@ export function PlainXYGraph({
         label.toLowerCase() === highlightLabel.trim().toLowerCase(),
     );
 
-  if (kind === "pie") {
+  const switcher = (
+    <div className="toggle-group" role="group" aria-label="Chart type">
+      {(["line", "bar", "pie"] as const).map((shape) => (
+        <button
+          key={shape}
+          type="button"
+          className={`toggle-btn ${activeKind === shape ? "is-active" : ""}`}
+          onClick={() => setActiveKind(shape)}
+        >
+          {shape}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (activeKind === "pie") {
     const total = points.reduce((acc, p) => acc + Math.max(p.value, 0), 0);
     const cx = 96;
     const cy = 96;
@@ -88,12 +104,15 @@ export function PlainXYGraph({
       <div className="plain-graph">
         <div className="plain-graph-head">
           <span className="bar-name">{title}</span>
-          {highlightNote && (
-            <span className="callout-badge">
-              {highlightLabel ? `${highlightLabel}: ` : ""}
-              {highlightNote}
-            </span>
-          )}
+          <div className="plain-graph-actions">
+            {highlightNote && (
+              <span className="callout-badge">
+                {highlightLabel ? `${highlightLabel}: ` : ""}
+                {highlightNote}
+              </span>
+            )}
+            {switcher}
+          </div>
         </div>
 
         <div className="pie-layout">
@@ -205,23 +224,26 @@ export function PlainXYGraph({
     <div className="plain-graph">
       <div className="plain-graph-head">
         <span className="bar-name">{title}</span>
-        {hovered ? (
-          <span className="hover-pill">
-            <span>{hovered.label}</span>
-            <strong>
-              {valuePrefix}
-              {hovered.value}
-            </strong>
-            {hovered.secondary && <span>{hovered.secondary}</span>}
-          </span>
-        ) : highlightNote ? (
-          <span className="callout-badge">
-            {highlightLabel ? `${highlightLabel}: ` : ""}
-            {highlightNote}
-          </span>
-        ) : (
-          <span className="chart-hint">Hover points for exact values</span>
-        )}
+        <div className="plain-graph-actions">
+          {hovered ? (
+            <span className="hover-pill">
+              <span>{hovered.label}</span>
+              <strong>
+                {valuePrefix}
+                {hovered.value}
+              </strong>
+              {hovered.secondary && <span>{hovered.secondary}</span>}
+            </span>
+          ) : highlightNote ? (
+            <span className="callout-badge">
+              {highlightLabel ? `${highlightLabel}: ` : ""}
+              {highlightNote}
+            </span>
+          ) : (
+            <span className="chart-hint">Hover points for exact values</span>
+          )}
+          {switcher}
+        </div>
       </div>
 
       <svg
@@ -286,7 +308,7 @@ export function PlainXYGraph({
           {xLabel}
         </text>
 
-        {kind === "line" && coords.length > 1 && (
+        {activeKind === "line" && coords.length > 1 && (
           <path
             d={linePath}
             fill="none"
@@ -307,7 +329,7 @@ export function PlainXYGraph({
               onMouseEnter={() => setHovered(c)}
               onMouseLeave={() => setHovered(null)}
             >
-              {kind === "bar" && (
+              {activeKind === "bar" && (
                 <rect
                   x={c.x - stemWidth / 2}
                   y={c.y}
@@ -315,6 +337,7 @@ export function PlainXYGraph({
                   height={Math.max(padTop + innerH - c.y, 2)}
                   rx="4"
                   fill={c.color}
+                  className="bar-stem-animate"
                   opacity={hovered?.label === c.label || highlighted ? 1 : 0.85}
                   stroke={highlighted ? "#ffffff" : "none"}
                   strokeWidth={highlighted ? "2" : "0"}
@@ -326,7 +349,7 @@ export function PlainXYGraph({
                 cy={c.y}
                 r={hovered?.label === c.label || highlighted ? "6.5" : "4"}
                 fill="var(--surface-strong)"
-                stroke={kind === "bar" ? c.color : "var(--teal)"}
+                stroke={activeKind === "bar" ? c.color : "var(--teal)"}
                 strokeWidth="2.5"
               />
               {highlighted && (
@@ -361,7 +384,7 @@ export function PlainXYGraph({
         })}
       </svg>
 
-      {kind === "bar" && (
+      {activeKind === "bar" && (
         <div className="bar-legend">
           {coords.map((c) => (
             <span key={c.label} className="bar-legend-item">

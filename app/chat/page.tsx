@@ -16,9 +16,9 @@ export default function ChatPage() {
         <header className="header animate-in">
           <div>
             <p className="eyebrow">Shopify Store Analytics</p>
-            <h1>AI Report Assistant</h1>
+            <h1>Merchant Metrics</h1>
           </div>
-          <nav className="meta" aria-label="Page navigation">
+          <nav className="top-nav" aria-label="Primary navigation">
             <Link href="/" className="tab">
               Dashboard
             </Link>

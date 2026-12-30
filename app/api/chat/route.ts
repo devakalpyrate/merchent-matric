@@ -1,5 +1,8 @@
 import { executeMetricTool, metricTools, type ToolArgs } from "../../../lib/tools";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MODEL = "openrouter/free";
 
@@ -179,7 +182,17 @@ export async function POST(request: Request) {
     async start(controller) {
       controller.enqueue(
         encoder.encode(
+          `data: ${JSON.stringify({ type: "status", stage: "querying" })}\n\n`,
+        ),
+      );
+      controller.enqueue(
+        encoder.encode(
           `data: ${JSON.stringify({ type: "tool_result", payload: toolResult })}\n\n`,
+        ),
+      );
+      controller.enqueue(
+        encoder.encode(
+          `data: ${JSON.stringify({ type: "status", stage: "streaming" })}\n\n`,
         ),
       );
 

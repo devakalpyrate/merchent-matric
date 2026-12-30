@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ExecutedToolResult } from "../../lib/tools";
+import { ChartLoadingState } from "./ChartLoadingState";
 import { LatexText } from "./LatexText";
 import { PlainXYGraph } from "./PlainXYGraph";
 
@@ -47,9 +48,11 @@ export function MerchantChat() {
   const [question, setQuestion] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [streamStage, setStreamStage] = useState<string>("parsing");
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try {
@@ -177,7 +180,10 @@ export function MerchantChat() {
       content: m.content,
     }));
 
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
+    setStreamStage("parsing");
     setError(null);
     setQuestion("");
 
@@ -198,6 +204,7 @@ export function MerchantChat() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           messages: [...priorTurns, { role: "user", content: clean }],
           memory,
@@ -225,10 +232,13 @@ export function MerchantChat() {
           const trimmed = line.trim();
           if (!trimmed.startsWith("data:")) continue;
           const event = JSON.parse(trimmed.slice(5).trim()) as
+            | { type: "status"; stage: string }
             | { type: "tool_result"; payload: ExecutedToolResult }
             | { type: "delta"; text: string }
             | { type: "done" };
-          if (event.type === "tool_result") {
+          if (event.type === "status") {
+            setStreamStage(event.stage);
+          } else if (event.type === "tool_result") {
             setSessions((prev) =>
               prev.map((s) =>
                 s.id === targetSessionId
@@ -262,6 +272,9 @@ export function MerchantChat() {
         }
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       setError(
         err instanceof Error ? err.message : "Failed to reach chat route.",
       );
@@ -280,6 +293,7 @@ export function MerchantChat() {
         ),
       );
     } finally {
+      abortRef.current = null;
       setLoading(false);
     }
   }
@@ -292,33 +306,43 @@ export function MerchantChat() {
         </button>
 
         <div className="sidebar-section">
-          <p className="sidebar-label">Saved chats</p>
+          <p className="sidebar-label">Chat &amp; chart history</p>
           <div className="session-list">
-            {sessions.map((s) => (
-              <div
-                key={s.id}
-                className={`session-item ${s.id === activeSession?.id ? "is-active" : ""}`}
-              >
-                <button
-                  type="button"
-                  className="session-select"
-                  onClick={() => {
-                    setActiveId(s.id);
-                    setSidebarOpen(false);
-                  }}
+            {sessions.map((s) => {
+              const chartCount = s.messages.filter(
+                (m) => m.toolResult?.chart,
+              ).length;
+              return (
+                <div
+                  key={s.id}
+                  className={`session-item ${s.id === activeSession?.id ? "is-active" : ""}`}
                 >
-                  {s.title}
-                </button>
-                <button
-                  type="button"
-                  className="session-delete"
-                  aria-label="Delete chat"
-                  onClick={() => deleteSession(s.id)}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
+                  <button
+                    type="button"
+                    className="session-select"
+                    onClick={() => {
+                      setActiveId(s.id);
+                      setSidebarOpen(false);
+                    }}
+                  >
+                    {s.title}
+                  </button>
+                  {chartCount > 0 && (
+                    <span className="session-chart-tag">
+                      {chartCount} {chartCount === 1 ? "chart" : "charts"}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="session-delete"
+                    aria-label="Delete chat"
+                    onClick={() => deleteSession(s.id)}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -443,10 +467,20 @@ export function MerchantChat() {
                       </div>
                     )}
                     {msg.content ? (
-                      <LatexText content={msg.content} />
+                      <>
+                        <LatexText content={msg.content} />
+                        {loading &&
+                          msg.id ===
+                            activeSession.messages[
+                              activeSession.messages.length - 1
+                            ]?.id && <span className="stream-cursor" />}
+                      </>
                     ) : (
                       loading && (
-                        <p className="chart-hint">Analyzing store data...</p>
+                        <ChartLoadingState
+                          hasChart={Boolean(msg.toolResult)}
+                          stage={streamStage}
+                        />
                       )
                     )}
                   </div>
@@ -474,8 +508,17 @@ export function MerchantChat() {
               onChange={(e) => setQuestion(e.target.value)}
             />
             <button type="submit" className="chat-submit" disabled={loading}>
-              {loading ? "Thinking..." : "Send"}
+              {loading ? "Streaming..." : "Send"}
             </button>
+            {loading && (
+              <button
+                type="button"
+                className="chip chat-chip"
+                onClick={() => abortRef.current?.abort()}
+              >
+                Stop
+              </button>
+            )}
           </form>
         </div>
       </section>

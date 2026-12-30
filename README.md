@@ -45,3 +45,19 @@ The sample `today` date is set to `2025-10-29` in `app/page.tsx` and `app/api/ch
 - `get_repeat_customers`: Shows what share of customers came back to order 2 or more times in the date range, with counts and total spend.
 - `get_top_products`: Ranks best sellers by revenue or units sold for an exact date range.
 - `get_sales_by_channel`: Breaks down revenue and orders across Online Store, Shop app, Point of Sale, and Instagram.
+
+## Chart Shapes by Metric
+
+- **Net sales over time** → **Line**: shows daily revenue movement, spikes, and dips across dates.
+- **Top products & returned units by product** → **Bar**: compares ranked products side by side to spot best sellers or most-returned items.
+- **Order count, returned units, refund amount, and repeat customer rate (totals)** → **Metrics card**: gives single summary numbers and period-over-period change immediately.
+- **Repeat customer list & detailed return records** → **Table**: displays exact rows (`Customer ID`, `Orders`, `Total spend`, or return reason and date) for auditing.
+
+## Deploy on Vercel
+
+1. Push the repository to GitHub (`https://github.com/devakalpyrate/merchent-matric`).
+2. Import the repository in the Vercel dashboard (Framework Preset: **Next.js**).
+3. Add the following Environment Variables in Vercel Project Settings:
+   - `OPENROUTER_API_KEY`: your OpenRouter API key
+   - `OPENROUTER_MODEL`: `openrouter/free`
+4. Deploy. `next.config.ts` includes `./data/**/*` via `outputFileTracingIncludes` so `data/orders.csv` is bundled for `/` and `/api/chat`.

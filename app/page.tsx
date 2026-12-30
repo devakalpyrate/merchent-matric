@@ -84,6 +84,14 @@ export default async function Page({
             <p className="eyebrow">Shopify Store Analytics</p>
             <h1>Merchant Metrics</h1>
           </div>
+          <nav className="top-nav" aria-label="Primary navigation">
+            <Link href="/" className="tab" aria-current="page">
+              Dashboard
+            </Link>
+            <Link href="/chat" className="tab">
+              AI Chat
+            </Link>
+          </nav>
           <div className="meta">
             <span className="date-pill">
               {start} to {end}
@@ -96,9 +104,6 @@ export default async function Page({
             ) : (
               <span className="badge badge-ok">Complete</span>
             )}
-            <Link href="/chat" className="tab">
-              AI Chat
-            </Link>
           </div>
         </header>
 
