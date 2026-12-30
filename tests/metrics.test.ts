@@ -12,6 +12,7 @@ import {
   salesOverTime,
   topProducts,
 } from "../lib/metrics";
+import { executeMetricTool } from "../lib/tools";
 
 const today = "2025-10-29";
 
@@ -118,4 +119,27 @@ test("computes graphical breakdown helpers for sales over time, products, channe
   const returnsList = returnsBreakdown(rows, "2025-10-20", "2025-10-26");
   expect(returnsList).toHaveLength(4);
   expect(returnsList[0].customerId).toBe("C-11276");
+});
+
+test("executes metric tools with exact dates and returns chart data or No data", () => {
+  const salesTool = executeMetricTool("get_net_sales", {
+    start: "2025-10-20",
+    end: "2025-10-26",
+  });
+  expect(salesTool.summary.netSales).toBe(543.5);
+  expect(salesTool.chart?.points).toHaveLength(4);
+
+  const emptyTool = executeMetricTool("get_returns_report", {
+    start: "2026-01-01",
+    end: "2026-01-07",
+  });
+  expect(emptyTool.summary.returnedUnits).toBe("No data");
+  expect(emptyTool.chart).toBeUndefined();
+
+  const topTool = executeMetricTool("get_top_products", {
+    start: "2025-10-01",
+    end: "2025-10-15",
+    rankBy: "units",
+  });
+  expect(topTool.chart?.points[0].label).toBe("Alpine Down Parka");
 });

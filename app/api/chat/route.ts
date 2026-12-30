@@ -1,0 +1,190 @@
+import { executeMetricTool, metricTools } from "../../../lib/tools";
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const DEFAULT_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
+
+const SYSTEM_PROMPT = [
+  "You are a concise Shopify merchant analytics assistant.",
+  "Today is 2025-10-29 (Wednesday). Weeks run Monday to Sunday.",
+  "Available data spans 2025-05-01 to 2025-10-29.",
+  "Categories in the catalog: Outerwear, Tops, Bottoms, Knitwear, Accessories.",
+  "Convert any vague date phrase into exact YYYY-MM-DD start and end dates and make exactly one tool call.",
+  "If a question asks for data not in order history (like ad spend or ROAS), explain clearly that only order, product, channel, customer, and return columns are available.",
+  "If the tool returns 'No data', say 'No data' rather than inventing 0.",
+].join(" ");
+
+type OpenRouterChoice = {
+  message?: {
+    content?: string | null;
+    tool_calls?: Array<{
+      id: string;
+      type: "function";
+      function: { name: string; arguments: string };
+    }>;
+  };
+};
+
+export async function POST(request: Request) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) {
+    return Response.json(
+      { error: "Missing OPENROUTER_API_KEY environment variable." },
+      { status: 500 },
+    );
+  }
+
+  const body = (await request.json().catch(() => null)) as { message?: string } | null;
+  const userMessage = body?.message?.trim();
+  if (!userMessage) {
+    return Response.json({ error: "Message is required." }, { status: 400 });
+  }
+
+  const model = process.env.OPENROUTER_MODEL || DEFAULT_MODEL;
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    "Content-Type": "application/json",
+  };
+
+  const firstRes = await fetch(OPENROUTER_URL, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model,
+      tools: metricTools,
+      parallel_tool_calls: false,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: userMessage },
+      ],
+    }),
+  });
+
+  if (!firstRes.ok) {
+    const errText = await firstRes.text();
+    return Response.json(
+      { error: `OpenRouter error (${firstRes.status}): ${errText}` },
+      { status: 502 },
+    );
+  }
+
+  const firstJson = (await firstRes.json()) as { choices?: OpenRouterChoice[] };
+  const assistantMsg = firstJson.choices?.[0]?.message;
+  const toolCall = assistantMsg?.tool_calls?.[0];
+
+  const encoder = new TextEncoder();
+
+  if (!toolCall) {
+    const fallbackText = assistantMsg?.content || "I could not match that to a metric.";
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ type: "delta", text: fallbackText })}\n\n`),
+        );
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done" })}\n\n`));
+        controller.close();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+      },
+    });
+  }
+
+  let parsedArgs: { start: string; end: string; category?: string; rankBy?: string } = {
+    start: "2025-10-20",
+    end: "2025-10-26",
+  };
+  try {
+    parsedArgs = JSON.parse(toolCall.function.arguments);
+  } catch {
+    parsedArgs = { start: "2025-10-20", end: "2025-10-26" };
+  }
+
+  const toolResult = executeMetricTool(toolCall.function.name, parsedArgs);
+
+  const secondRes = await fetch(OPENROUTER_URL, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model,
+      stream: true,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: userMessage },
+        {
+          role: "assistant",
+          content: assistantMsg?.content ?? null,
+          tool_calls: [toolCall],
+        },
+        {
+          role: "tool",
+          tool_call_id: toolCall.id,
+          content: JSON.stringify(toolResult.summary),
+        },
+      ],
+    }),
+  });
+
+  if (!secondRes.ok || !secondRes.body) {
+    const errText = await secondRes.text();
+    return Response.json(
+      { error: `OpenRouter stream error (${secondRes.status}): ${errText}` },
+      { status: 502 },
+    );
+  }
+
+  const upstreamReader = secondRes.body.getReader();
+  const decoder = new TextDecoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(
+        encoder.encode(
+          `data: ${JSON.stringify({ type: "tool_result", payload: toolResult })}\n\n`,
+        ),
+      );
+
+      let buffer = "";
+      try {
+        while (true) {
+          const { done, value } = await upstreamReader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith("data:")) continue;
+            const data = trimmed.slice(5).trim();
+            if (data === "[DONE]") continue;
+            try {
+              const parsed = JSON.parse(data) as {
+                choices?: Array<{ delta?: { content?: string } }>;
+              };
+              const text = parsed.choices?.[0]?.delta?.content;
+              if (text) {
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ type: "delta", text })}\n\n`),
+                );
+              }
+            } catch {
+              continue;
+            }
+          }
+        }
+      } finally {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done" })}\n\n`));
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+    },
+  });
+}

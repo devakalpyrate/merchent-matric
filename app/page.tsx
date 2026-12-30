@@ -12,6 +12,7 @@ import {
   topProducts,
 } from "../lib/metrics";
 import { ChartsSection } from "./components/ChartsSection";
+import { MerchantChat } from "./components/MerchantChat";
 import { RepeatCustomersDrawer } from "./components/RepeatCustomersDrawer";
 
 const periods: Period[] = ["last week", "this week", "last month", "this month"];
@@ -236,6 +237,8 @@ export default async function Page({
           returnsList={returnsList}
           repeatRate={rate}
         />
+
+        <MerchantChat />
       </main>
     </div>
   );
