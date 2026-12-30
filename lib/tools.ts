@@ -45,7 +45,7 @@ export const metricTools: ToolSchema[] = [
     function: {
       name: "get_net_sales",
       description:
-        "Answers how much revenue or total sales the store brought in over an exact date range, optionally for one product category, plus a daily sales chart.",
+        "Use this when a merchant asks for total revenue, daily or weekly sales trends, or what happened to sales over a period, filtered by order date.",
       parameters: {
         type: "object",
         properties: dateParams,
@@ -58,7 +58,7 @@ export const metricTools: ToolSchema[] = [
     function: {
       name: "get_order_count",
       description:
-        "Counts how many separate orders customers placed in an exact date range, optionally filtered by product category, with daily order volume.",
+        "Use this when a merchant asks how many separate orders came in over a date range or wants daily order counts, filtered by order date.",
       parameters: {
         type: "object",
         properties: dateParams,
@@ -71,7 +71,7 @@ export const metricTools: ToolSchema[] = [
     function: {
       name: "get_returns_report",
       description:
-        "Shows how many items came back as returns, total refund dollars, and which products and customers returned items with their reasons, filtered by return date.",
+        "Use this when a merchant asks which parkas, puffers, or other products had the most returns by product, how many items came back as returns, or total refund dollars by return date.",
       parameters: {
         type: "object",
         properties: dateParams,
@@ -84,7 +84,7 @@ export const metricTools: ToolSchema[] = [
     function: {
       name: "get_repeat_customers",
       description:
-        "Answers what share of customers came back to order 2 or more times in a date range, returning the repeat rate percentage, counts, and customer spend list.",
+        "Use this when a merchant asks if repeat customers are growing, how many customers came back to order a second time, or what share of buyers are returning, returning both a percentage and exact customer counts.",
       parameters: {
         type: "object",
         properties: dateParams,
@@ -97,7 +97,7 @@ export const metricTools: ToolSchema[] = [
     function: {
       name: "get_top_products",
       description:
-        "Ranks best-selling products in an exact date range by revenue and by units sold, optionally filtered by product category.",
+        "Use this when a merchant asks what sold best, which products are top sellers by revenue or units, or what to reorder before BFCM, filtered by order date.",
       parameters: {
         type: "object",
         properties: {
@@ -117,7 +117,7 @@ export const metricTools: ToolSchema[] = [
     function: {
       name: "get_sales_by_channel",
       description:
-        "Breaks down sales revenue and order counts across sales channels like Online Store, Shop app, Point of Sale, and Instagram for an exact date range.",
+        "Use this when a merchant asks which sales channel—Online Store, Shop app, Point of Sale, or Instagram—brought in the most revenue or orders, filtered by order date.",
       parameters: {
         type: "object",
         properties: dateParams,
