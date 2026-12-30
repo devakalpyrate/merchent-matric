@@ -7,6 +7,10 @@ import {
   refundAmount,
   repeatCustomerRate,
   returnedUnits,
+  returnsBreakdown,
+  salesByChannel,
+  salesOverTime,
+  topProducts,
 } from "../lib/metrics";
 
 const today = "2025-10-29";
@@ -89,4 +93,29 @@ test("computes repeatCustomerRate with counts, percentage, and customer list", (
     percent: 8.3,
     list: [{ id: "C-10642", orders: 2, spend: 294.15 }],
   });
+});
+
+test("computes graphical breakdown helpers for sales over time, products, channels, and returns", () => {
+  const rows = loadRows();
+  const daily = salesOverTime(rows, "2025-10-20", "2025-10-26");
+  expect(daily).toHaveLength(4);
+  expect(daily[0]).toEqual({ date: "2025-10-21", sales: 159, orders: 1 });
+
+  const products = topProducts(rows, "2025-10-20", "2025-10-26");
+  expect(products[0]).toEqual({
+    title: "Alpine Down Parka",
+    units: 1,
+    revenue: 197.1,
+  });
+
+  const channels = salesByChannel(rows, "2025-10-20", "2025-10-26");
+  expect(channels[0]).toEqual({
+    channel: "Online Store",
+    sales: 397.5,
+    orders: 2,
+  });
+
+  const returnsList = returnsBreakdown(rows, "2025-10-20", "2025-10-26");
+  expect(returnsList).toHaveLength(4);
+  expect(returnsList[0].customerId).toBe("C-11276");
 });

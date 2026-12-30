@@ -6,7 +6,12 @@ import {
   refundAmount,
   repeatCustomerRate,
   returnedUnits,
+  returnsBreakdown,
+  salesByChannel,
+  salesOverTime,
+  topProducts,
 } from "../lib/metrics";
+import { ChartsSection } from "./components/ChartsSection";
 import { RepeatCustomersDrawer } from "./components/RepeatCustomersDrawer";
 
 const periods: Period[] = ["last week", "this week", "last month", "this month"];
@@ -46,6 +51,11 @@ export default async function Page({
   const returned = returnedUnits(rows, start, end, category);
   const refunds = refundAmount(rows, start, end, category);
   const rate = repeatCustomerRate(rows, start, end, category);
+
+  const dailySales = salesOverTime(rows, start, end, category);
+  const products = topProducts(rows, start, end, category);
+  const channels = salesByChannel(rows, start, end, category);
+  const returnsList = returnsBreakdown(rows, start, end, category);
 
   const before = unfinished ? null : toRange(period, start);
   const previous = before
@@ -217,6 +227,14 @@ export default async function Page({
         <RepeatCustomersDrawer
           customers={rate ? rate.list : []}
           hasData={rate !== null}
+        />
+
+        <ChartsSection
+          dailySales={dailySales}
+          products={products}
+          channels={channels}
+          returnsList={returnsList}
+          repeatRate={rate}
         />
       </main>
     </div>

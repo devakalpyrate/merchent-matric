@@ -2,11 +2,14 @@ export type Row = {
   order_id: string;
   order_date: string;
   customer_id: string;
+  product_title: string;
   product_category: string;
   quantity: string;
   line_total: string;
+  sales_channel: string;
   returned: string;
   return_date: string;
+  return_reason: string;
   refund_amount: string;
 };
 
@@ -21,6 +24,34 @@ export type RepeatCustomerResult = {
   repeat: number;
   total: number;
   list: RepeatCustomer[];
+};
+
+export type DailySalesPoint = {
+  date: string;
+  sales: number;
+  orders: number;
+};
+
+export type ProductRank = {
+  title: string;
+  units: number;
+  revenue: number;
+};
+
+export type ReturnDetail = {
+  orderId: string;
+  customerId: string;
+  productTitle: string;
+  reason: string;
+  units: number;
+  refund: number;
+  returnDate: string;
+};
+
+export type ChannelBreakdown = {
+  channel: string;
+  sales: number;
+  orders: number;
 };
 
 function pick(
@@ -129,4 +160,97 @@ export function repeatCustomerRate(
     total: customers.size,
     list,
   };
+}
+
+export function salesOverTime(
+  rows: Row[],
+  start: string,
+  end: string,
+  category?: string,
+): DailySalesPoint[] {
+  const byDay = new Map<string, { sales: number; orders: Set<string> }>();
+  for (const r of pick(rows, "order_date", start, end, category)) {
+    const entry = byDay.get(r.order_date) ?? {
+      sales: 0,
+      orders: new Set<string>(),
+    };
+    entry.sales += Number(r.line_total);
+    entry.orders.add(r.order_id);
+    byDay.set(r.order_date, entry);
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, v]) => ({
+      date,
+      sales: Math.round(v.sales * 100) / 100,
+      orders: v.orders.size,
+    }));
+}
+
+export function topProducts(
+  rows: Row[],
+  start: string,
+  end: string,
+  category?: string,
+): ProductRank[] {
+  const byProduct = new Map<string, { units: number; revenue: number }>();
+  for (const r of pick(rows, "order_date", start, end, category)) {
+    const title = r.product_title || "Unknown";
+    const entry = byProduct.get(title) ?? { units: 0, revenue: 0 };
+    entry.units += Number(r.quantity);
+    entry.revenue += Number(r.line_total);
+    byProduct.set(title, entry);
+  }
+  return [...byProduct.entries()]
+    .map(([title, v]) => ({
+      title,
+      units: v.units,
+      revenue: Math.round(v.revenue * 100) / 100,
+    }))
+    .sort((a, b) => b.revenue - a.revenue || b.units - a.units);
+}
+
+export function returnsBreakdown(
+  rows: Row[],
+  start: string,
+  end: string,
+  category?: string,
+): ReturnDetail[] {
+  return returns(rows, start, end, category)
+    .map((r) => ({
+      orderId: r.order_id,
+      customerId: r.customer_id,
+      productTitle: r.product_title || "Unknown",
+      reason: r.return_reason || "Unspecified",
+      units: Number(r.quantity),
+      refund: Math.round(Number(r.refund_amount) * 100) / 100,
+      returnDate: r.return_date,
+    }))
+    .sort((a, b) => b.returnDate.localeCompare(a.returnDate));
+}
+
+export function salesByChannel(
+  rows: Row[],
+  start: string,
+  end: string,
+  category?: string,
+): ChannelBreakdown[] {
+  const byChannel = new Map<string, { sales: number; orders: Set<string> }>();
+  for (const r of pick(rows, "order_date", start, end, category)) {
+    const channel = r.sales_channel || "Other";
+    const entry = byChannel.get(channel) ?? {
+      sales: 0,
+      orders: new Set<string>(),
+    };
+    entry.sales += Number(r.line_total);
+    entry.orders.add(r.order_id);
+    byChannel.set(channel, entry);
+  }
+  return [...byChannel.entries()]
+    .map(([channel, v]) => ({
+      channel,
+      sales: Math.round(v.sales * 100) / 100,
+      orders: v.orders.size,
+    }))
+    .sort((a, b) => b.sales - a.sales);
 }
