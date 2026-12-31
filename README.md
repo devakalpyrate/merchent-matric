@@ -1,5 +1,9 @@
 # Merchant Metrics & AI Report Assistant
 
+**Live Preview (Public, No Sign-In Required):**
+- Dashboard: https://merchent-matric.vercel.app/
+- AI Chat: https://merchent-matric.vercel.app/chat
+
 A Next.js and TypeScript analytics dashboard and streaming OpenRouter AI assistant for Shopify order history (`data/orders.csv`, May to October 2025).
 
 ---
@@ -155,3 +159,14 @@ flowchart TD
 - **Channel & Category Filtering**: `lib/tools.ts` supports both `category` (`Outerwear`, `Knitwear`, `Accessories`, `Tops`, `Bottoms`) and `channel` (`Online Store`, `Shop app`, `Point of Sale`, `Instagram`).
 - **Vague & Missing Dates**: `app/api/chat/route.ts` defaults vague/missing dates (`"lately"`, `"recently"`, `"rn"`) to `2025-09-30`–`2025-10-29` and `"this season"` / `"since summer"` to `2025-05-01`–`2025-10-29` so a chart always renders.
 - **Out-of-Scope Guardrails**: Questions about Meta ad spend (`AQ-07`) or remaining stock levels (`AQ-20`) do not call tools or invent charts, returning a clear no-data explanation instead.
+
+### Live Acceptance Test Results (`https://merchent-matric.vercel.app/chat`)
+
+| ID | Question | Tool & Dates Used | What Came Back | Correct (Y/N) |
+| --- | --- | --- | --- | --- |
+| **AQ-03** | `which jackets came back the most last week` | `get_returns_report` (`2025-10-20` to `2025-10-26`, `Outerwear`) | **Bar chart** (`Alpine Down Parka`: 3, `Northridge Insulated Jacket`: 1) + `$792.15` refunded | **Y** |
+| **AQ-01** | `sales last 30 days online store only` | `get_net_sales` (`2025-09-30` to `2025-10-29`, `Online Store`) | **Line chart** of daily net sales totaling `$1,413.10` | **Y** |
+| **AQ-07** | `what's my ad spend on Meta this month` | None (Out of scope) | Clear no-data reply stating ad spend is not in order history; no crash or invented chart | **Y** |
+| **AQ-10** | `how many ppl bought twice in october` | `get_repeat_customers` (`2025-10-01` to `2025-10-31`) | **Pie chart** showing `1` of `12` (`8.3%`), identifying `C-10642` (2 orders, `$294.15`) | **Y** |
+| **AQ-17** | `whats my pos vs online split` | `get_sales_by_channel` (`2025-05-01` to `2025-10-29`) | **Pie chart** across Online Store (`$1,882.20`, 60.7%), Shop app (`16.2%`), POS (`13.2%`), Instagram (`9.9%`) | **Y** |
+| **AQ-20** | `how many fleece vests do i have left in stock` | None (Out of scope) | Clear no-data reply stating real-time inventory stock is not tracked; no crash or invented chart | **Y** |
