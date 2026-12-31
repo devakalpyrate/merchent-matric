@@ -1,3 +1,4 @@
+import { runFallbackResponse } from "../../../lib/fallback";
 import { executeMetricTool, metricTools, type ToolArgs } from "../../../lib/tools";
 
 export const runtime = "nodejs";
@@ -103,6 +104,45 @@ export async function POST(request: Request) {
   });
 
   if (!firstRes.ok) {
+    if (firstRes.status === 429) {
+      const lastQuestion = history[history.length - 1]?.content ?? "";
+      const fallback = runFallbackResponse(lastQuestion);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({ type: "status", stage: "querying" })}\n\n`,
+            ),
+          );
+          if (fallback.toolResult) {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ type: "tool_result", payload: fallback.toolResult })}\n\n`,
+              ),
+            );
+          }
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({ type: "status", stage: "streaming" })}\n\n`,
+            ),
+          );
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({ type: "delta", text: `${fallback.text}\n\n*(Deterministic fallback active: OpenRouter daily free-tier limit reached)*` })}\n\n`,
+            ),
+          );
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done" })}\n\n`));
+          controller.close();
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+        },
+      });
+    }
     const errText = await firstRes.text();
     return Response.json(
       { error: `OpenRouter error (${firstRes.status}): ${errText}` },

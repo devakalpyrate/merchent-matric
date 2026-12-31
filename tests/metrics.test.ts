@@ -12,6 +12,7 @@ import {
   salesOverTime,
   topProducts,
 } from "../lib/metrics";
+import { runFallbackResponse } from "../lib/fallback";
 import { executeMetricTool } from "../lib/tools";
 
 const today = "2025-10-29";
@@ -142,4 +143,15 @@ test("executes metric tools with exact dates and returns chart data or No data",
     rankBy: "units",
   });
   expect(topTool.chart?.points[0].label).toBe("Alpine Down Parka");
+});
+
+test("handles OpenRouter 429 fallback deterministically for demo and out-of-scope questions", () => {
+  const jackets = runFallbackResponse("Which jackets came back as returns last week?");
+  expect(jackets.toolResult?.tool).toBe("get_returns_report");
+  expect(jackets.toolResult?.args.start).toBe("2025-10-20");
+  expect(jackets.toolResult?.args.end).toBe("2025-10-26");
+  expect(jackets.toolResult?.summary.returnedUnits).toBe(4);
+
+  const outOfScope = runFallbackResponse("what's my ad spend on Meta this month");
+  expect(outOfScope.toolResult).toBeNull();
 });
