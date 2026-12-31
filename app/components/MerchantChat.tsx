@@ -25,10 +25,11 @@ const SESSIONS_KEY = "merchant-metrics-sessions-v1";
 const MEMORY_KEY = "merchant-metrics-memory-v1";
 
 const sampleQuestions = [
-  "Which jackets came back as returns last week?",
-  "Top products by revenue Oct 1 to Oct 15",
-  "Are repeat customers growing this month?",
-  "Sales per day last 14 days",
+  "which jackets came back the most last week",
+  "sales last 30 days online store only",
+  "how many ppl bought twice in october",
+  "whats my pos vs online split",
+  "what's my ad spend on Meta this month",
 ];
 
 function createEmptySession(): ChatSession {

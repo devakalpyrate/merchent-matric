@@ -141,4 +141,17 @@ flowchart TD
 3. Add Environment Variables in Vercel Project Settings:
    - `OPENROUTER_API_KEY`: your OpenRouter API key
    - `OPENROUTER_MODEL`: `openrouter/free`
-4. Deploy. `next.config.ts` includes `./data/**/*` via `outputFileTracingIncludes` so `data/orders.csv` is bundled for `/` and `/api/chat`, and `app/api/chat/route.ts` sets `runtime = "nodejs"` and `dynamic = "force-dynamic"`.
+4. Disable **Deployment Protection** in Vercel Project Settings → Deployment Protection so merchants can open the dashboard without signing in.
+5. Deploy. `next.config.ts` includes `./data/**/*` via `outputFileTracingIncludes` so `data/orders.csv` is bundled for `/` and `/api/chat`, and `app/api/chat/route.ts` sets `runtime = "nodejs"` and `dynamic = "force-dynamic"`.
+
+### Vercel Preview Deployment Prompt
+
+> Deploy the `merchent-matric` Next.js project to a public Vercel preview URL (with Deployment Protection disabled so anyone can open it without signing in), using `OPENROUTER_API_KEY` and `OPENROUTER_MODEL=openrouter/free` from `.env`, then test winter jacket returns (`AQ-03`) and five questions from the acceptance sheet against the live preview and return the preview URL.
+
+---
+
+## Acceptance Questions Alignment (`AQ-01`–`AQ-20`)
+
+- **Channel & Category Filtering**: `lib/tools.ts` supports both `category` (`Outerwear`, `Knitwear`, `Accessories`, `Tops`, `Bottoms`) and `channel` (`Online Store`, `Shop app`, `Point of Sale`, `Instagram`).
+- **Vague & Missing Dates**: `app/api/chat/route.ts` defaults vague/missing dates (`"lately"`, `"recently"`, `"rn"`) to `2025-09-30`–`2025-10-29` and `"this season"` / `"since summer"` to `2025-05-01`–`2025-10-29` so a chart always renders.
+- **Out-of-Scope Guardrails**: Questions about Meta ad spend (`AQ-07`) or remaining stock levels (`AQ-20`) do not call tools or invent charts, returning a clear no-data explanation instead.

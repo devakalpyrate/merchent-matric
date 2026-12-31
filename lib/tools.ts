@@ -37,6 +37,10 @@ const dateParams = {
     type: "string",
     description: "Optional product category filter such as Outerwear, Tops, Bottoms, Knitwear, or Accessories.",
   },
+  channel: {
+    type: "string",
+    description: "Optional sales channel filter such as Online Store, Shop app, Point of Sale, or Instagram.",
+  },
   chartType: {
     type: "string",
     description: "Chart type: 'line' for time trends, 'bar' for comparing items/counts, 'pie' for share/composition.",
@@ -150,6 +154,7 @@ export type ToolArgs = {
   start: string;
   end: string;
   category?: string;
+  channel?: string;
   rankBy?: string;
   chartType?: "line" | "bar" | "pie";
   highlightLabel?: string;
@@ -176,8 +181,11 @@ export function executeMetricTool(
   name: string,
   args: ToolArgs,
 ): ExecutedToolResult {
-  const rows = loadRows();
-  const { start, end, category, chartType, highlightLabel, highlightNote } = args;
+  const allRows = loadRows();
+  const { start, end, category, channel, chartType, highlightLabel, highlightNote } = args;
+  const rows = channel
+    ? allRows.filter((r) => r.sales_channel.toLowerCase() === channel.trim().toLowerCase())
+    : allRows;
 
   if (name === "get_net_sales") {
     const total = netSales(rows, start, end, category);
