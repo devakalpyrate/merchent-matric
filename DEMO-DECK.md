@@ -104,3 +104,15 @@ flowchart LR
 - **Hana (Why that chart?):** Line for time trends, Bar for ranked products/returns, Solid Pie with right-side legend for shares, Table/Cards for exact totals and customer lists.
 - **Jonas (Time to first chart):** Typical live OpenRouter calls land in ~4–13s (deterministic fallback is sub-second), with a per-answer skeleton from millisecond zero.
 - **Sofia (Vague `"recently"`?):** Maps `"recently"` / `"lately"` to `2025-09-30..2025-10-29`, returns `"No data"` instead of `0` when empty, and refuses out-of-scope metrics without inventing charts.
+
+---
+
+## Prompt to Rebuild This 6-Slide Deck (`.pptx`)
+
+> Create a 6-slide PowerPoint (`.pptx`) deck for the Merchant Analytics Demo Review (6 minutes for slides + live Vercel demo, 4 minutes Q&A; mixed Engineering, Design, SRE, and Merchant Success audience — plain terms, no code dumps):
+> - **Slide 1 — Title & Black Friday Readiness:** Introduce the Merchant Metrics Dashboard (`https://merchent-matric.vercel.app/`) and AI Chat (`https://merchent-matric.vercel.app/chat`), public with no sign-in, built so merchants can answer Black Friday reorder questions instantly.
+> - **Slide 2 — How a Typed Question Turns Into a Chart:** Show the 5-step plain-terms flow: Question → AI picks 1 metric tool + exact `YYYY-MM-DD` dates → Server computes exact math from `data/orders.csv` → Chart streams in first (`tool_result`) → AI streams summary (with deterministic `429` fallback if rate-limited).
+> - **Slide 3 — Chart Shapes & Interactive UI:** Explain why Line (sales over time), Bar (top products & jacket returns), Solid Pie with right-side legend (repeat share & channel split), and Metrics Cards/Tables (totals & customer lists) were chosen, plus the live Line/Bar/Pie switcher and saved Chat & chart history.
+> - **Slide 4 — Speed, Vague Questions & Guardrails:** Show the per-answer loading skeleton (`1. Parse dates → 2. Run CSV tool → 3. Stream chart & reply`), live acceptance score (`19/20` passed, `0` crashes — pull latest from `npm run test:acceptance`), vague-date defaults (`"recently"` → last 30 days), `"No data"` instead of `0`, and out-of-scope refusals (`AQ-07`, `AQ-20`).
+> - **Slide 5 — Live Vercel Demo:** Walk through `last week` (`2025-10-20` to `2025-10-26`) totals (pull latest from `lib/metrics.ts`, e.g., `$543.50` net sales, `4` orders, `4` returned units, `$792.15` refunds) and type *"Which jackets came back as returns last week?"* live on `/chat`.
+> - **Slide 6 — What Ships Before Black Friday (28 Nov):** Summarize what is live today vs. remaining items (live Shopify order sync, live UTC `today`, and higher-quota OpenRouter model).
