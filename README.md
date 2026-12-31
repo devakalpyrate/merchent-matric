@@ -104,6 +104,11 @@ flowchart TD
    npm run build
    ```
    Verifies static/dynamic routes (`/`, `/chat`, `/api/chat`) and `next.config.ts` file tracing.
+4. **Live acceptance suite (`AQ-01`–`AQ-20`)**:
+   ```bash
+   npm run test:acceptance
+   ```
+   Loops over all 20 acceptance questions against `https://merchent-matric.vercel.app/api/chat` (or `ACCEPTANCE_URL`) and prints `[PASS]` / `[FAIL]` per question with tool, date range, and latency.
 
 ---
 
